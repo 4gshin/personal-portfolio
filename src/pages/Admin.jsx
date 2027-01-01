@@ -2,7 +2,7 @@ import React, {useState, useRef, useEffect} from 'react'
 import './Admin.css'
 const desk = '/letters/desk.jpg'
 
-const api = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/,'')
+const api = (import.meta.env.VITE_V2_API_URL || '/api').replace(/\/$/,'')
 const blank = {category:'Frontend',title:'',type:'',description:'',detailedDescription:'',githubLink:'',liveLink:'',stack:[],order:1,featured:false}
 const pad = n=>String(n).padStart(2,'0')
 const safe = s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}

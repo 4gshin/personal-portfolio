@@ -1,7 +1,7 @@
 import {useState,useEffect} from 'react'
 import originals from './projects.json'
 import Dialog from './Dialog'
-export const api=(import.meta.env.VITE_API_URL||'/api').replace(/\/$/,'')
+export const api=(import.meta.env.VITE_V2_API_URL||'/api').replace(/\/$/,'')
 type Project = Omit<typeof originals[number],'preview'|'category'> & {preview?:string; coverName?:string; category?:string; liveLink?:string; detailedDescription?:string; _id?:string}
 function url(value?:string){
   if(!value)return
