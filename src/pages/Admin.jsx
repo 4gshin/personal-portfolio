@@ -1,501 +1,134 @@
-import React, { useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
-import '../App.css';
+import React, {useState, useRef, useEffect} from 'react'
+import './Admin.css'
+const desk = '/letters/desk.jpg'
 
-const getApiUrl = () => import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
-
-const emptyProject = {
-  title: '',
-  description: '',
-  detailedDescription: '',
-  stack: [],
-  type: '',
-  githubLink: '',
-  liveLink: '',
-  featured: false,
-  order: 0
-};
-
-const Admin = () => {
-  const API_BASE = getApiUrl();
-
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [messages, setMessages] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [loginData, setLoginData] = useState({ username: '', password: '' });
-
-  const [projectForm, setProjectForm] = useState(emptyProject);
-  const [currentTag, setCurrentTag] = useState('');
-  const [editingId, setEditingId] = useState(null);
-
-  useEffect(() => {
-    checkSession();
-  }, []);
-
-  const checkSession = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/admin/check`, { credentials: 'include' });
-
-      if (res.ok) {
-        setIsAuthenticated(true);
-        await fetchData();
-      }
-    } catch (err) {
-      console.log('No active admin session');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchData = async () => {
-    try {
-      const [msgRes, projRes] = await Promise.all([
-        fetch(`${API_BASE}/messages`, { credentials: 'include' }),
-        fetch(`${API_BASE}/projects`, { credentials: 'include' })
-      ]);
-
-      const msgData = await msgRes.json();
-      const projData = await projRes.json();
-
-      if (Array.isArray(msgData)) setMessages(msgData);
-      if (Array.isArray(projData)) setProjects(projData);
-    } catch (err) {
-      toast.error('Data could not be loaded');
-      console.error(err);
-    }
-  };
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-
-    try {
-      const res = await fetch(`${API_BASE}/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(loginData),
-        credentials: 'include'
-      });
-
-      const data = await res.json();
-
-      if (data.success) {
-        setIsAuthenticated(true);
-        toast.success('Welcome back');
-        await fetchData();
-      } else {
-        toast.error(data.message || 'Login denied');
-      }
-    } catch (err) {
-      toast.error('Server connection error');
-    }
-  };
-
-  const handleLogout = async () => {
-    await fetch(`${API_BASE}/admin/logout`, {
-      method: 'POST',
-      credentials: 'include'
-    });
-
-    setIsAuthenticated(false);
-    setLoginData({ username: '', password: '' });
-  };
-
-  const handleProjectChange = (field, value) => {
-    setProjectForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleTagKeyDown = (e) => {
-    if (e.key !== 'Enter') return;
-
-    e.preventDefault();
-
-    const cleanTag = currentTag.trim();
-    if (!cleanTag) return;
-
-    if (!projectForm.stack.includes(cleanTag)) {
-      setProjectForm((prev) => ({
-        ...prev,
-        stack: [...prev.stack, cleanTag]
-      }));
-    }
-
-    setCurrentTag('');
-  };
-
-  const removeTag = (tagIndex) => {
-    setProjectForm((prev) => ({
-      ...prev,
-      stack: prev.stack.filter((_, index) => index !== tagIndex)
-    }));
-  };
-
-  const resetProjectForm = () => {
-    setProjectForm(emptyProject);
-    setCurrentTag('');
-    setEditingId(null);
-  };
-
-  const startEditProject = (project) => {
-    setEditingId(project._id);
-    setProjectForm({
-      title: project.title || '',
-      description: project.description || '',
-      detailedDescription: project.detailedDescription || '',
-      stack: Array.isArray(project.stack) ? project.stack : [],
-      type: project.type || '',
-      githubLink: project.githubLink || '',
-      liveLink: project.liveLink || '',
-      featured: Boolean(project.featured),
-      order: project.order || 0
-    });
-
-    setActiveTab('projects');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const saveProject = async (e) => {
-    e.preventDefault();
-
-    const method = editingId ? 'PUT' : 'POST';
-    const url = editingId
-      ? `${API_BASE}/projects/${editingId}`
-      : `${API_BASE}/projects`;
-
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(projectForm),
-        credentials: 'include'
-      });
-
-      if (!res.ok) throw new Error('Project save failed');
-
-      toast.success(editingId ? 'Project updated' : 'Project added');
-      resetProjectForm();
-      await fetchData();
-    } catch (err) {
-      toast.error('Project could not be saved');
-      console.error(err);
-    }
-  };
-
-  const deleteProject = async (id) => {
-    if (!window.confirm('Delete this project?')) return;
-
-    try {
-      const res = await fetch(`${API_BASE}/projects/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-
-      if (!res.ok) throw new Error('Project delete failed');
-
-      toast.success('Project deleted');
-      await fetchData();
-    } catch (err) {
-      toast.error('Project could not be deleted');
-    }
-  };
-
-  const deleteMessage = async (id) => {
-    if (!window.confirm('Delete this message?')) return;
-
-    try {
-      const res = await fetch(`${API_BASE}/messages/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-
-      if (!res.ok) throw new Error('Message delete failed');
-
-      toast.success('Message deleted');
-      await fetchData();
-    } catch (err) {
-      toast.error('Message could not be deleted');
-    }
-  };
-
-  if (loading) {
-    return <div className="admin-loading">Loading...</div>;
+const api = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/,'')
+const blank = {title:'',type:'',description:'',detailedDescription:'',githubLink:'',liveLink:'',stack:[],order:1,featured:false}
+const pad = n=>String(n).padStart(2,'0')
+const safe = s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
+const sort = items=>[...items].sort((a,b)=>(Number(a.order)||Infinity)-(Number(b.order)||Infinity))
+const date = d=>isNaN(Date.parse(d))?'':new Date(d).toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})
+export async function request(path,method='GET',body){
+  const res=await fetch(api+path,{method,credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+  if(!res.ok)throw Object.assign(new Error(res.status===429?'Too many attempts. Try again later.':'Request failed.'),{status:res.status})
+  return res.status===204?null:res.json().catch(()=>null)
+}
+function Modal({children,close}){
+  const ref=useRef(null)
+  useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close()},[])
+  return <dialog ref={ref} aria-labelledby="panelTitle" onCancel={e=>{e.preventDefault();close()}}><div className="inside"><button className="close" aria-label="Close" onClick={close}>×</button>{children}</div></dialog>
+}
+export default function Admin({demo=null}){
+  const [session,setSession]=useState(demo?'out':'checking')
+  const [visible,reveal]=useState(false)
+  const [db,setDb]=useState(()=>{if(demo)try{const data=JSON.parse(localStorage.getItem('agshin-admin-demo-v1'));if(Array.isArray(data?.projects)&&Array.isArray(data?.messages))return data}catch{}return demo||{projects:[],messages:[]}})
+  const [tab,setTab]=useState('Overview'),[query,setQuery]=useState(''),[filter,setFilter]=useState(false)
+  const [panel,setPanel]=useState(null),[note,setNote]=useState(''),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
+  const timer=useRef(),sequence=useRef(0)
+  function tell(msg){clearTimeout(timer.current);setNote(msg);timer.current=setTimeout(()=>setNote(''),3200)}
+  function go(t){setTab(t);setQuery('');setFilter(false);setErr('');window.scrollTo(0,0)}
+  function open(kind,item){setErr('');setPanel({kind,item})}
+  function close(){if(!busy){setPanel(null);setErr('')}}
+  function lock(){sequence.current++;setSession('out');setPanel(null);setErr('');setTab('Overview');setQuery('');setFilter(false);if(!demo)setDb({projects:[],messages:[]})}
+  async function load(){
+    const seq=++sequence.current
+    try{
+      await request('/admin/check')
+      const [projects,messages]=await Promise.all([request('/projects'),request('/messages')])
+      if(seq!==sequence.current)return
+      if(!Array.isArray(projects)||!Array.isArray(messages))throw Error()
+      setDb({projects,messages});setSession('in')
+    }catch(e){if(seq===sequence.current){if([401,403].includes(e.status))lock();else setSession('failed')}}
   }
-
-  if (!isAuthenticated) {
-    return (
-      <div className="admin-login-page">
-        <form onSubmit={handleLogin} className="admin-login-form">
-          <div className="admin-login-logo">AH</div>
-          <h2>Admin Panel</h2>
-          <p>Sign in to manage your portfolio.</p>
-
-          <input
-            type="text"
-            placeholder="Username"
-            value={loginData.username}
-            onChange={(e) => setLoginData({ ...loginData, username: e.target.value })}
-            required
-          />
-
-          <input
-            type="password"
-            placeholder="Password"
-            value={loginData.password}
-            onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-            required
-          />
-
-          <button type="submit">Login</button>
-        </form>
-      </div>
-    );
+  useEffect(()=>{if(!demo)load();return ()=>{sequence.current++;clearTimeout(timer.current)}},[demo])
+  async function run(fn){
+    if(busy)return
+    setBusy(true);setErr('')
+    try{await fn()}catch(e){if(e.status===401||e.status===403){lock();setErr('Please sign in again.')}else setErr(e.status===429?e.message:'Could not complete the request. Please try again.')}
+    finally{setBusy(false)}
   }
-
-  return (
-    <div className="admin-dashboard">
-      <aside className="admin-sidebar">
-        <div className="admin-sidebar-brand">
-          <div className="admin-sidebar-logo">AH</div>
-          <div>
-            <strong>agshin.xyz</strong>
-            <span>Control Panel</span>
-          </div>
-        </div>
-
-        <nav className="admin-sidebar-menu">
-          <button
-            className={activeTab === 'dashboard' ? 'active' : ''}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            <span>⌂</span> Dashboard
-          </button>
-
-          <button
-            className={activeTab === 'messages' ? 'active' : ''}
-            onClick={() => setActiveTab('messages')}
-          >
-            <span>✉</span> Messages
-          </button>
-
-          <button
-            className={activeTab === 'projects' ? 'active' : ''}
-            onClick={() => setActiveTab('projects')}
-          >
-            <span>▣</span> Projects
-          </button>
-        </nav>
-
-        <button onClick={handleLogout} className="admin-sidebar-logout">
-          <span>↳</span> Logout
-        </button>
-      </aside>
-
-      <main className="admin-main">
-        {activeTab === 'dashboard' && (
-          <section className="admin-view">
-            <div className="admin-page-heading">
-              <p>Overview</p>
-              <h1>Welcome back, Agshin.</h1>
-            </div>
-
-            <div className="admin-stats-grid">
-              <div className="admin-stat-card">
-                <span>Total Messages</span>
-                <strong>{messages.length}</strong>
-              </div>
-
-              <div className="admin-stat-card">
-                <span>Live Projects</span>
-                <strong>{projects.length}</strong>
-              </div>
-
-              <div className="admin-stat-card">
-                <span>Server Status</span>
-                <strong className="status-good">Active</strong>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {activeTab === 'messages' && (
-          <section className="admin-view">
-            <div className="admin-page-heading">
-              <p>Inbox</p>
-              <h1>Messages</h1>
-            </div>
-
-            <div className="admin-list">
-              {messages.length === 0 ? (
-                <div className="admin-empty">No messages yet.</div>
-              ) : (
-                messages.map((message) => (
-                  <article key={message._id} className="admin-message-card">
-                    <div className="admin-message-top">
-                      <div>
-                        <h3>{message.name}</h3>
-                        <a href={`mailto:${message.email}`}>{message.email}</a>
-                      </div>
-
-                      <button onClick={() => deleteMessage(message._id)} className="admin-danger-btn">
-                        Delete
-                      </button>
-                    </div>
-
-                    <p>{message.text}</p>
-
-                    <span className="admin-date">
-                      {message.createdAt ? new Date(message.createdAt).toLocaleString() : 'No date'}
-                    </span>
-                  </article>
-                ))
-              )}
-            </div>
-          </section>
-        )}
-
-        {activeTab === 'projects' && (
-          <section className="admin-view">
-            <div className="admin-page-heading">
-              <p>Portfolio</p>
-              <h1>{editingId ? 'Edit Project' : 'Manage Projects'}</h1>
-            </div>
-
-            <form onSubmit={saveProject} className="admin-project-form">
-              <div className="admin-form-grid">
-                <input
-                  type="text"
-                  placeholder="Project title"
-                  value={projectForm.title}
-                  onChange={(e) => handleProjectChange('title', e.target.value)}
-                  required
-                />
-
-                <input
-                  type="text"
-                  placeholder="Project type"
-                  value={projectForm.type}
-                  onChange={(e) => handleProjectChange('type', e.target.value)}
-                />
-              </div>
-
-              <textarea
-                placeholder="Short description"
-                value={projectForm.description}
-                onChange={(e) => handleProjectChange('description', e.target.value)}
-                required
-              />
-
-              <textarea
-                placeholder="Detailed description"
-                value={projectForm.detailedDescription}
-                onChange={(e) => handleProjectChange('detailedDescription', e.target.value)}
-              />
-
-              <div className="admin-tags-input">
-                {projectForm.stack.map((tag, index) => (
-                  <span key={`${tag}-${index}`}>
-                    {tag}
-                    <button type="button" onClick={() => removeTag(index)}>×</button>
-                  </span>
-                ))}
-
-                <input
-                  type="text"
-                  placeholder="Add stack and press Enter"
-                  value={currentTag}
-                  onChange={(e) => setCurrentTag(e.target.value)}
-                  onKeyDown={handleTagKeyDown}
-                />
-              </div>
-
-              <div className="admin-form-grid">
-                <input
-                  type="url"
-                  placeholder="GitHub link"
-                  value={projectForm.githubLink}
-                  onChange={(e) => handleProjectChange('githubLink', e.target.value)}
-                />
-
-                <input
-                  type="url"
-                  placeholder="Live link"
-                  value={projectForm.liveLink}
-                  onChange={(e) => handleProjectChange('liveLink', e.target.value)}
-                />
-              </div>
-
-              <div className="admin-featured-row">
-                <label className="admin-featured-toggle">
-                  <input
-                    type="checkbox"
-                    checked={projectForm.featured}
-                    onChange={(e) => handleProjectChange('featured', e.target.checked)}
-                  />
-                  Show on homepage (Featured)
-                </label>
-
-                {projectForm.featured && (
-                  <input
-                    type="number"
-                    min="1"
-                    className="admin-order-input"
-                    placeholder="Order (1 = first)"
-                    value={projectForm.order || ''}
-                    onChange={(e) => handleProjectChange('order', e.target.value === '' ? 0 : Number(e.target.value))}
-                  />
-                )}
-              </div>
-
-              <div className="admin-form-actions">
-                <button type="submit" className="admin-primary-btn">
-                  {editingId ? 'Update Project' : 'Save Project'}
-                </button>
-
-                {editingId && (
-                  <button type="button" onClick={resetProjectForm} className="admin-secondary-btn">
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </form>
-
-            <div className="admin-project-list">
-              {projects.length === 0 ? (
-                <div className="admin-empty">No projects yet.</div>
-              ) : (
-                projects.map((project) => (
-                  <article key={project._id} className="admin-project-card">
-                    <div>
-                      <h3>
-                        {project.title}
-                        {project.featured && (
-                          <span className="admin-featured-badge">
-                            Featured{project.order ? ` #${project.order}` : ''}
-                          </span>
-                        )}
-                      </h3>
-                      <p>{project.type || 'Web Project'}</p>
-                    </div>
-
-                    <div className="admin-card-actions">
-                      <button onClick={() => startEditProject(project)} className="admin-secondary-btn">
-                        Edit
-                      </button>
-
-                      <button onClick={() => deleteProject(project._id)} className="admin-danger-btn">
-                        Delete
-                      </button>
-                    </div>
-                  </article>
-                ))
-              )}
-            </div>
-          </section>
-        )}
-      </main>
-    </div>
-  );
-};
-
-export default Admin;
+  function login(e){
+    e.preventDefault()
+    reveal(false)
+    if(demo){setSession('in');return}
+    const values=Object.fromEntries(new FormData(e.currentTarget))
+    run(async()=>{const result=await request('/admin/login','POST',values);if(!result?.success){setErr('Sign-in failed.');return}await load()})
+  }
+  const projects=sort(db.projects),messages=[...db.messages].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))
+  function update(collection,item,remove=false){
+    run(async()=>{
+      const id=item._id
+      if(demo){
+        const list=remove?db[collection].filter(x=>x._id!==id):id?db[collection].map(x=>x._id===id?item:x):[...db[collection],{...item,_id:String(Date.now())}]
+        const next={...db,[collection]:list}
+        setDb(next)
+        try{localStorage.setItem('agshin-admin-demo-v1',JSON.stringify(next));tell(remove?'Removed locally':'Saved locally')}catch{tell('Changes kept in this tab only')}
+      }else{
+        const payload=Object.fromEntries(Object.keys(blank).map(k=>[k,item[k]]))
+        await request('/'+collection+(id?'/'+encodeURIComponent(id):''),remove?'DELETE':id?'PUT':'POST',remove?undefined:payload)
+        await load();tell(remove?'Removed':'Saved')
+      }
+      setPanel(null)
+    })
+  }
+  function save(e){
+    e.preventDefault()
+    const raw=Object.fromEntries(new FormData(e.currentTarget)),item={...panel.item}
+    for(const k of Object.keys(blank))item[k]=(raw[k]||'').trim()
+    item.stack=[...new Set(item.stack.split(',').map(s=>s.trim()).filter(Boolean))]
+    item.featured=!!raw.featured;item.order=Number(raw.order)
+    if(!item.title||!item.type||!item.description||!item.stack.length)return setErr('Enter a title, type, summary and technology.')
+    if([item.liveLink,item.githubLink].some(link=>link&&!safe(link)))return setErr('Links must start with https://')
+    update('projects',item)
+  }
+  const status=demo?'Local preview':'Admin'
+  const alert=err&&<p role="alert">{err}</p>
+  const brand=<div className="brand">agshin<span>.</span> <small>/ {status}</small></div>
+  if(session!=='in')return <div className="agadmin"><main className="access">
+    <div className="cover"><img src={desk} alt=""/><div className="brand">agshin<span>.</span></div><div className="byline"><div className="tag">Personal portfolio</div><div>Agshin<br/>Heybatli<span>.</span></div></div></div>
+    <div className="entry"><div className="login">
+    <div className="tag"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg> Portfolio admin</div>
+    <h1>Sign in<span>.</span></h1>
+    {session==='checking'?<p>Checking session…</p>:session==='failed'?<><p>Could not load the admin API.</p><button className="primary" onClick={()=>run(load)} disabled={busy}>Retry</button></>:<form onSubmit={login}>
+    <label>Username<input name="username" autoCapitalize="none" spellCheck={false} autoComplete={demo?'off':'username'} defaultValue={demo?'agshin.demo':''} readOnly={!!demo} required maxLength={100}/></label>
+    <label htmlFor="secret">Password</label><div className="password"><input id="secret" type={visible?'text':'password'} name="password" autoComplete={demo?'off':'current-password'} defaultValue={demo?'preview-only':''} readOnly={!!demo} required maxLength={256}/><button type="button" onClick={()=>reveal(!visible)}>{visible?'Hide':'Show'}</button></div>
+    {alert}<button type="submit" disabled={busy} className="primary">{busy?'Signing in…':'Sign in'} <span>→</span></button>
+    {demo&&<small>Local preview · Demo credentials filled in for you.</small>}</form>}
+    </div></div></main></div>
+  const overview=tab==='Overview',isProjects=tab==='Projects'
+  const match=str=>str.toLowerCase().includes(query.trim().toLowerCase())
+  const shown=overview?projects:projects.filter(p=>(!filter||p.featured)&&match([p.title,p.type,...(p.stack||[])].join(' ')))
+  const mail=overview?messages.slice(0,3):messages.filter(m=>match([m.name,m.email,m.text].join(' ')))
+  const add=<button className="primary" onClick={()=>open('edit',{...blank,order:Math.max(0,...projects.map(p=>+p.order||0))+1})}>＋ New project</button>
+  const x=panel?.item,k=panel?.kind
+  return <div className="agadmin"><div className="shell">
+    <header>{brand}<nav>{['Overview','Projects','Inbox'].map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>go(t)}>{t}</button>)}</nav>
+    <button className="muted" disabled={busy} onClick={()=>run(async()=>{if(!demo)await request('/admin/logout','POST');lock()})}>{demo?'Exit preview':'Sign out'} ↗</button></header>
+    {overview?<section className="welcome"><img src={desk} alt=""/><div className="welcomeText"><div className="tag">Portfolio management</div><h1>Welcome back,<br/>Agshin<span>.</span></h1>{add}</div>
+    <div className="metrics">{[['Projects',projects.length],['Featured',projects.filter(p=>p.featured).length],['Messages',messages.length]].map(([label,n])=><button key={label} onClick={()=>{go(label==='Messages'?'Inbox':'Projects');setFilter(label==='Featured')}}><strong>{pad(n)}</strong>{label}</button>)}</div></section>:
+    <div className="heading"><h1>{tab}<span>.</span></h1>{isProjects&&add}</div>}
+    {!panel&&alert}
+    {!overview&&<div className="tools"><input aria-label="Search" type="search" placeholder={isProjects?'Search projects or technologies':'Search messages'} value={query} onChange={e=>setQuery(e.target.value)}/>{isProjects&&<button className="outline" aria-pressed={filter} onClick={()=>setFilter(!filter)}>★ Featured</button>}</div>}
+    <div className={overview?'columns':''}>
+    {(overview||isProjects)&&<section><div className="bar"><h2>Project archive</h2>{overview?<button onClick={()=>go('Projects')}>Manage ↗</button>:<small>{shown.length} results</small>}</div>
+    {shown.map(p=><div className="row" key={p._id}><small>{pad(p.order||0)}</small><button className="title" onClick={()=>open('view',p)}>{p.title}</button><small className="type">{p.type}</small>
+    <button className="star" disabled={busy} aria-label={'Feature '+p.title} aria-pressed={!!p.featured} onClick={()=>update('projects',{...p,featured:!p.featured})}>{p.featured?'★':'☆'}</button><button className="edit" onClick={()=>open('edit',p)}>Edit</button></div>)}{!shown.length&&<p>No matching projects.</p>}</section>}
+    {!isProjects&&<section><div className="bar"><h2>{overview?'Latest messages':'Messages'}</h2>{overview?<button onClick={()=>go('Inbox')}>All mail ↗</button>:<small>{mail.length} results</small>}</div>
+    {mail.map(m=><button className="mail" key={m._id} onClick={()=>open('message',m)}><b>{m.name}</b><small>{date(m.createdAt)}</small><span>{m.text}</span></button>)}{!mail.length&&<p>No messages found.</p>}</section>}</div>
+    <footer><small>{demo?'Sample inbox · Local changes only':'Portfolio admin'}</small>{demo?<button onClick={()=>open('reset',{})}>Reset preview</button>:<button disabled={busy} onClick={()=>run(load)}>Refresh data ↻</button>}</footer>
+    {panel&&<Modal close={close}><div className="tag">{k==='message'?date(x.createdAt):status}</div>
+    <h2 id="panelTitle">{k==='edit'?x._id?'Edit project':'New project':k==='view'?x.title:k==='message'?x.name:k==='reset'?'Reset preview?':'Delete '+(x.title||'message')+'?'}<span>.</span></h2>
+    {k==='edit'&&<form onSubmit={save}><div className="pair">{[['title','Title'],['type','Project type']].map(([key,label])=><label key={key}>{label}<input required name={key} maxLength={90} defaultValue={x[key]}/></label>)}</div>
+    <label>Short description<textarea name="description" required maxLength={500} defaultValue={x.description}/></label>
+    <label>Detailed description<textarea name="detailedDescription" maxLength={5000} rows={4} defaultValue={x.detailedDescription}/></label>
+    <label>Technologies · comma separated<input name="stack" required maxLength={400} defaultValue={(x.stack||[]).join(', ')}/></label>
+    <div className="pair"><label>GitHub URL<input type="url" name="githubLink" defaultValue={x.githubLink}/></label><label>Live URL<input type="url" name="liveLink" defaultValue={x.liveLink}/></label>
+    <label>Display order<input type="number" name="order" min="0" max="9999" required defaultValue={x.order}/></label><label className="check"><input type="checkbox" name="featured" defaultChecked={x.featured}/> Featured</label></div>
+    <div className="actions">{x._id&&<button type="button" className="danger" onClick={()=>open('delete',x)}>Delete</button>}<button disabled={busy} className="primary">Save project →</button></div></form>}
+    {k==='view'&&<><p>{x.description}</p><p>{x.detailedDescription}</p><small>{(x.stack||[]).join(' · ')}</small><div className="actions">{[x.githubLink,x.liveLink].map((s,i)=>safe(s)&&<a key={i} href={safe(s)} target="_blank" rel="noreferrer">{i?'Live site':'GitHub'} ↗</a>)}<button className="primary" onClick={()=>open('edit',x)}>Edit project</button></div></>}
+    {k==='message'&&<><small>{x.email}</small><p>{x.text}</p><div className="actions"><button className="danger" onClick={()=>open('remove',x)}>Delete</button>{/^[\w.+-]+@[\w.-]+$/.test(x.email)&&<a className="primary" href={'mailto:'+x.email}>Reply ↗</a>}</div></>}
+    {['delete','remove','reset'].includes(k)&&<><p>{k==='reset'?'Replace local edits with the original sample data.':'This action cannot be undone.'}</p><div className="actions"><button onClick={close}>Cancel</button><button disabled={busy} className="primary" onClick={()=>{if(k==='reset'){try{localStorage.removeItem('agshin-admin-demo-v1')}catch{}setDb(demo);close();go('Overview')}else update(k==='delete'?'projects':'messages',x,true)}}>{k==='reset'?'Reset':'Delete'}</button></div></>}
+    {alert}</Modal>}
+    <div role="status">{note}</div>
+  </div></div>
+}
