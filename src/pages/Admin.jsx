@@ -71,6 +71,17 @@ export default function Admin({demo=null}){
       setPanel(null)
     })
   }
+  function upload(item,file){
+    if(!file)return
+    if(file.size>2097152||!['image/png','image/jpeg','image/webp'].includes(file.type))return setErr('Choose a PNG, JPEG or WebP up to 2 MB.')
+    run(async()=>{
+      const r=await fetch(api+'/projects/'+encodeURIComponent(item._id)+'/cover',{
+        method:'PUT',credentials:'include',headers:{'Content-Type':file.type,'X-Portfolio-Admin':'1'},body:file
+      })
+      if(!r.ok)throw Object.assign(Error(),{status:r.status})
+      await load();setPanel(null);tell('Cover saved')
+    })
+  }
   function save(e){
     e.preventDefault()
     const raw=Object.fromEntries(new FormData(e.currentTarget)),item={...panel.item}
@@ -127,7 +138,8 @@ export default function Admin({demo=null}){
     <div className="pair"><label>GitHub URL<input type="url" name="githubLink" defaultValue={x.githubLink}/></label><label>Live URL<input type="url" name="liveLink" defaultValue={x.liveLink}/></label>
     <label>Display order<input type="number" name="order" min="0" max="9999" required defaultValue={x.order}/></label><label className="check"><input type="checkbox" name="featured" defaultChecked={x.featured}/> Featured</label></div>
     <div className="actions">{x._id&&<button type="button" className="danger" onClick={()=>open('delete',x)}>Delete</button>}<button disabled={busy} className="primary">Save project →</button></div></form>}
-    {k==='view'&&<><p>{x.description}</p><p>{x.detailedDescription}</p><small>{(x.stack||[]).join(' · ')}</small><div className="actions">{[x.githubLink,x.liveLink].map((s,i)=>safe(s)&&<a key={i} href={safe(s)} target="_blank" rel="noreferrer">{i?'Live site':'GitHub'} ↗</a>)}<button className="primary" onClick={()=>open('edit',x)}>Edit project</button></div></>}
+    {k==='view'&&<><p>{x.description}</p><p>{x.detailedDescription}</p>
+    {!demo&&<label>Replace cover · PNG, JPEG or WebP up to 2 MB<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" onChange={e=>upload(x,e.target.files[0])}/></label>}<small>{(x.stack||[]).join(' · ')}</small><div className="actions">{[x.githubLink,x.liveLink].map((s,i)=>safe(s)&&<a key={i} href={safe(s)} target="_blank" rel="noreferrer">{i?'Live site':'GitHub'} ↗</a>)}<button className="primary" onClick={()=>open('edit',x)}>Edit project</button></div></>}
     {k==='message'&&<><small>{x.email} · {x.topic||'Contact'}</small><p>{x.text}</p><div className="actions"><button className="danger" onClick={()=>open('remove',x)}>Delete</button>{/^[\w.+-]+@[\w.-]+$/.test(x.email)&&<a className="primary" href={'mailto:'+x.email}>Reply ↗</a>}</div></>}
     {['delete','remove','reset'].includes(k)&&<><p>{k==='reset'?'Replace local edits with the original sample data.':'This action cannot be undone.'}</p><div className="actions"><button onClick={close}>Cancel</button><button disabled={busy} className="primary" onClick={()=>{if(k==='reset'){try{localStorage.removeItem('agshin-admin-demo-v1')}catch{}setDb(demo);close();go('Overview')}else update(k==='delete'?'projects':'messages',x,true)}}>{k==='reset'?'Reset':'Delete'}</button></div></>}
     {alert}</Modal>}

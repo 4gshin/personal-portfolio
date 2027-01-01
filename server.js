@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import {cover} from './covers.js'
 import {decodeSecret,matchStep} from './otp.js'
 import express from 'express'
 import mongoose from 'mongoose'
@@ -80,6 +81,20 @@ app.post('/api/contact',limit(60,5),async(req,res)=>{
   res.status(201).json({success:true})
 })
 app.param('id',(req,res,next,id)=>mongoose.isObjectIdOrHexString(id)?next():res.sendStatus(400))
+app.put('/api/projects/:id/cover',protect,limit(15,30),
+  express.raw({type:['image/jpeg','image/png','image/webp'],limit:'2mb',inflate:false}),async(req,res)=>{
+    const image=cover(req.body,req.get('Content-Type'))
+    if(!image)return res.sendStatus(415)
+    const result=await Project.updateOne({_id:req.params.id},{$set:image})
+    if(!result.matchedCount)return res.sendStatus(404)
+    res.json({coverName:image.coverName})
+  })
+app.get('/api/covers/:name',async(req,res)=>{
+  if(!/^[a-f0-9-]{36}\.(png|jpeg|webp)$/.test(req.params.name))return res.sendStatus(404)
+  const item=await Project.findOne({coverName:req.params.name}).select('+coverData')
+  if(!item?.coverData)return res.sendStatus(404)
+  res.set('Cross-Origin-Resource-Policy','same-site').type(item.coverName.split('.').pop()).send(Buffer.from(item.coverData))
+})
 app.get('/api/projects',async(_req,res)=>res.json(await Project.find().sort({order:1,createdAt:-1}).lean()))
 app.post('/api/projects',protect,async(req,res)=>{
   const data=project.safeParse(req.body)

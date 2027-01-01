@@ -2,13 +2,14 @@ import {useState,useEffect} from 'react'
 import originals from './projects.json'
 import Dialog from './Dialog'
 export const api=(import.meta.env.VITE_API_URL||'/api').replace(/\/$/,'')
-type Project = Omit<typeof originals[number],'preview'|'category'> & {preview?:string; category?:string; liveLink?:string; detailedDescription?:string; _id?:string}
+type Project = Omit<typeof originals[number],'preview'|'category'> & {preview?:string; coverName?:string; category?:string; liveLink?:string; detailedDescription?:string; _id?:string}
 function url(value?:string){
   if(!value)return
   try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href}catch{return}
 }
 function Art({item}:{item:Project}){
-  const image=originals.find(x=>x.githubLink===item.githubLink)?.preview
+  const image=item.coverName&&/^[a-f0-9-]{36}\.(jpeg|webp|png)$/.test(item.coverName)
+    ?api+'/covers/'+item.coverName:originals.find(x=>x.githubLink===item.githubLink)?.preview
   if(image)return <img src={image} alt={item.title+' preview'}/>
   if(item.githubLink.endsWith('/cv-ai-matcher'))return <span className="mock cv"><strong>AI Resume Evaluator</strong><span>Upload your technical resume in PDF format for instant AI analysis.</span><span className="drop">Drop your PDF here</span><span className="analyze">Analyze Profile</span></span>
   if(item.githubLink.endsWith('/rentflow'))return <span className="mock rent"><span>THE FUTURE OF PREMIUM RENTALS</span><strong>Move like<br/>tomorrow.</strong><span className="fleet">Explore Fleet</span></span>

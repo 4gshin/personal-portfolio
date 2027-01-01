@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
 const projectSchema = new mongoose.Schema({
+  coverName: String,
+  coverData: { type: Buffer, select: false },
   category: { type: String, enum: ["Frontend", "Full-Stack"] },
   title: { type: String, required: true },
   description: { type: String, required: true },
