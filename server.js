@@ -1,204 +1,99 @@
-import express from 'express';
-import mongoose from 'mongoose';
-import dotenv from 'dotenv';
-import cors from 'cors';
-import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
-import mongoSanitize from 'express-mongo-sanitize'; 
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import cookieParser from 'cookie-parser';
-import Joi from 'joi'; 
-import Message from './models/Message.js';
-import Project from './models/Project.js';
-import axios from 'axios'; 
+import 'dotenv/config'
+import express from 'express'
+import mongoose from 'mongoose'
+import cors from 'cors'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
+import bcrypt from 'bcrypt'
+import cookieParser from 'cookie-parser'
+import { randomBytes, createHash } from 'node:crypto'
+import { contact, project, login, verifyContact } from './validation.js'
+import Message from './models/Message.js'
+import Project from './models/Project.js'
 
-dotenv.config();
-const app = express();
+const app=express()
+const dev=process.env.NODE_ENV==='development'
+const origins=(process.env.FRONTEND_ORIGINS||(dev?'http://localhost:5173':'')).split(',').map(s=>s.trim()).filter(Boolean)
+if(!origins.length||!process.env.ADMIN_USER||!process.env.ADMIN_PASSWORD_HASH||!process.env.MONGODB_URI)
+  throw new Error('Configure allowed origins, admin and database before starting')
+if(!dev&&(!process.env.TURNSTILE_SECRET||origins.some(o=>!o.startsWith('https://'))))
+  throw new Error('Production requires Turnstile and HTTPS origins')
 
-// 1. PROXY VƏ GÜVƏNLİK BAŞLIQLARI
-app.set('trust proxy', 1); 
-app.use(helmet()); 
-app.use(cookieParser());
-app.use(express.json({ limit: '10kb' })); 
-
-// 2. CORS AYARLARI
-const allowedOrigins = [
-  'http://localhost:5173', 
-  'http://localhost:3000',
-  'https://agshin.xyz', 
-  'https://www.agshin.xyz'
-]; 
-
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      console.log("Blocked by CORS:", origin);
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
-
-// 3. RATE LIMITERS 
-const limiterHelper = (windowMs, max, message) => rateLimit({
-  windowMs,
-  max,
-  validate: false, 
-  keyGenerator: (req) => {
-    const xForwardedFor = req.headers['x-forwarded-for'];
-    return xForwardedFor ? xForwardedFor.split(',')[0].trim() : req.ip;
-  },
-  handler: (req, res) => res.status(429).json({ success: false, message })
-});
-
-const loginLimiter = limiterHelper(15 * 60 * 1000, 10, "Too many login attempts.");
-const contactLimiter = limiterHelper(60 * 60 * 1000, 5, "Spam protection active.");
-
-// 4. VALIDATION SCHEMAS (Joi)
-const contactSchema = Joi.object({
-  name: Joi.string().min(2).max(50).required().trim(),
-  email: Joi.string().email().required().lowercase().trim(),
-  text: Joi.string().min(10).max(1000).required().trim()
-});
-
-// 5. AUTH MIDDLEWARE
-const protect = (req, res, next) => {
-  const token = req.cookies.admin_token;
-  if (!token) return res.status(401).json({ success: false, message: "Entry not allowed!" });
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.admin = decoded;
-    next();
-  } catch (err) {
-    res.clearCookie('admin_token', { 
-      httpOnly: true, 
-      secure: true, 
-      sameSite: 'None' 
-    });
-    res.status(401).json({ success: false, message: "Session expired!" });
+const sessions=mongoose.model('AdminSession',new mongoose.Schema({
+  digest:{type:String,unique:true},expiresAt:{type:Date,expires:0}
+}))
+const digest=value=>createHash('sha256').update(value).digest('hex')
+const cookie=dev?'admin_v2':'__Host-admin_v2'
+const options={httpOnly:true,secure:!dev,sameSite:'strict',path:'/'}
+const lifetime=2*60*60*1000
+app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||0))
+app.use(helmet())
+app.use(cors({origin:origins,credentials:true,allowedHeaders:['Content-Type','X-Portfolio-Admin']}))
+app.use(cookieParser())
+app.use((req,res,next)=>{
+  res.set('Cache-Control','no-store')
+  if(!['GET','HEAD','OPTIONS'].includes(req.method)){
+    if(!origins.includes(req.get('origin')))return res.sendStatus(403)
+    if(req.path!=='/api/contact'&&req.get('X-Portfolio-Admin')!=='1')return res.sendStatus(403)
   }
-};
-
-// --- ROUTES ---
-
-// Admin Login 
-app.post('/api/admin/login', loginLimiter, async (req, res) => {
-  const sanitizedBody = mongoSanitize.sanitize(req.body);
-  const { username, password } = sanitizedBody;
-
-  if (username === process.env.ADMIN_USER) {
-    const isMatch = await bcrypt.compare(password, process.env.ADMIN_PASSWORD_HASH);
-    if (isMatch) {
-      const token = jwt.sign({ user: username }, process.env.JWT_SECRET, { expiresIn: '12h' });
-      
-      res.cookie('admin_token', token, { 
-        httpOnly: true, 
-        secure: true, 
-        sameSite: 'None', 
-        maxAge: 12 * 60 * 60 * 1000 
-      });
-      return res.json({ success: true });
-    }
-  }
-  res.status(401).json({ success: false, message: "Invalid credentials!" });
-});
-
-app.post('/api/admin/logout', (req, res) => {
-  res.clearCookie('admin_token', { 
-    httpOnly: true, 
-    secure: true, 
-    sameSite: 'None' 
-  });
-  res.json({ success: true });
-});
-
-app.get('/api/admin/check', protect, (req, res) => {
-  res.json({ success: true, user: req.admin.user });
-});
-
-// Messages
-app.get('/api/messages', protect, async (req, res) => {
-  try {
-    const messages = await Message.find().sort({ createdAt: -1 });
-    res.json(messages);
-  } catch (error) { res.status(500).json({ error: "Server error!" }); }
-});
-
-app.delete('/api/messages/:id', protect, async (req, res) => {
-  try {
-    await Message.findByIdAndDelete(req.params.id);
-    res.json({ success: true });
-  } catch (error) { res.status(500).json({ error: "Delete failed!" }); }
-});
-
-app.post('/api/contact', contactLimiter, async (req, res) => {
-  try {
-    const sanitizedBody = mongoSanitize.sanitize(req.body);
-    const { error, value } = contactSchema.validate(sanitizedBody);
-    if (error) return res.status(400).json({ error: error.details[0].message });
-
-    const newMessage = new Message(value);
-    await newMessage.save();
-    res.status(201).json({ success: true, message: "Sent!" });
-  } catch (error) { res.status(500).json({ error: "Server error!" }); }
-});
-
-// Projects
-app.get('/api/projects', async (req, res) => {
-  try {
-    const projects = await Project.find().sort({ createdAt: -1 });
-    res.json(projects);
-  } catch (error) { res.status(500).json({ error: "Fetch failed!" }); }
-});
-
-app.post('/api/projects', protect, async (req, res) => {
-  try {
-    const newProject = new Project(req.body);
-    await newProject.save();
-    res.status(201).json({ success: true, message: "Project added!" });
-  } catch (error) { res.status(400).json({ error: "Add failed!" }); }
-});
-
-app.put('/api/projects/:id', protect, async (req, res) => {
-  try {
-    const updated = await Project.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!updated) return res.status(404).json({ error: "Project not found" });
-    res.json({ success: true, message: "Project updated!" });
-  } catch (error) { res.status(500).json({ error: "Update failed!" }); }
-});
-
-app.delete('/api/projects/:id', protect, async (req, res) => {
-  try {
-    await Project.findByIdAndDelete(req.params.id);
-    res.json({ success: true, message: "Deleted!" });
-  } catch (error) { res.status(500).json({ error: "Delete failed!" }); }
-});
-
-app.get('/api/ping', (req, res) => res.status(200).send('pong'));
-
-const PING_INTERVAL = 10 * 60 * 1000;
-function keepAlive() {
-  setInterval(async () => {
-    try { 
-      await axios.get("https://portfolio-api-1ak2.onrender.com/api/ping", { timeout: 5000 }); 
-      console.log("Self-ping successful.");
-    } catch (e) { 
-      console.error("Keep-alive ping failed:", e.message); 
-    }
-  }, PING_INTERVAL);
+  next()
+})
+app.use(express.json({limit:'16kb'}))
+const limit=(minutes,count)=>rateLimit({windowMs:minutes*60000,limit:count,standardHeaders:true,legacyHeaders:false})
+async function protect(req,res,next){
+  const value=req.cookies[cookie]
+  if(typeof value!=='string'||!await sessions.exists({digest:digest(value),expiresAt:{$gt:new Date()}}))
+    return res.sendStatus(401)
+  next()
 }
-keepAlive();
-
-// DB qoşulması
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => {
-    const PORT = process.env.PORT || 5001;
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.post('/api/admin/login',limit(15,8),async(req,res)=>{
+  const data=login.safeParse(req.body)
+  if(!data.success)return res.sendStatus(400)
+  const valid=await bcrypt.compare(data.data.password,process.env.ADMIN_PASSWORD_HASH)
+  if(!valid||data.data.username!==process.env.ADMIN_USER)return res.sendStatus(401)
+  const value=randomBytes(32).toString('hex')
+  await sessions.create({digest:digest(value),expiresAt:new Date(Date.now()+lifetime)})
+  res.cookie(cookie,value,{...options,maxAge:lifetime}).json({success:true})
+})
+app.post('/api/admin/logout',async(req,res)=>{
+  const value=req.cookies[cookie]
+  if(typeof value==='string')await sessions.deleteOne({digest:digest(value)})
+  res.clearCookie(cookie,options).json({success:true})
+})
+app.get('/api/admin/check',protect,(_req,res)=>res.json({success:true}))
+app.get('/api/messages',protect,async(_req,res)=>res.json(await Message.find().sort({createdAt:-1}).lean()))
+app.post('/api/contact',limit(60,5),async(req,res)=>{
+  const result=contact.safeParse(req.body)
+  if(!result.success)return res.sendStatus(400)
+  const {token,name,email,text,topic}=result.data
+  if(!await verifyContact(token,req.get('origin')))return res.sendStatus(403)
+  await Message.create({name,email,text,topic})
+  res.status(201).json({success:true})
+})
+app.param('id',(req,res,next,id)=>mongoose.isObjectIdOrHexString(id)?next():res.sendStatus(400))
+app.get('/api/projects',async(_req,res)=>res.json(await Project.find().sort({order:1,createdAt:-1}).lean()))
+app.post('/api/projects',protect,async(req,res)=>{
+  const data=project.safeParse(req.body)
+  if(!data.success)return res.sendStatus(400)
+  res.status(201).json(await Project.create(data.data))
+})
+app.put('/api/projects/:id',protect,async(req,res)=>{
+  const data=project.safeParse(req.body)
+  if(!data.success)return res.sendStatus(400)
+  const saved=await Project.findByIdAndUpdate(req.params.id,{$set:data.data},{new:true,runValidators:true})
+  if(!saved)return res.sendStatus(404)
+  res.json(saved)
+})
+for(const [route,Model] of [['messages',Message],['projects',Project]]){
+  app.delete('/api/'+route+'/:id',protect,async(req,res)=>{
+    if(!await Model.findByIdAndDelete(req.params.id))return res.sendStatus(404)
+    res.sendStatus(204)
   })
-  .catch(err => console.error("DB connection error:", err));
+}
+app.get('/api/ping',(_req,res)=>res.send('pong'))
+app.use((err,req,res,next)=>{
+  if(res.headersSent)return next(err)
+  res.sendStatus([400,413,415].includes(err.status)?err.status:500)
+})
+await mongoose.connect(process.env.MONGODB_URI)
+app.listen(process.env.PORT||5001)

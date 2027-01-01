@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 // Mesajın necə görünəcəyini təyin edirik
 const messageSchema = new mongoose.Schema({
+  topic: { type: String, maxlength: 32 },
   name: {
     type: String,
     required: [true, "Ad mütləqdir"],

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const projectSchema = new mongoose.Schema({
+  category: { type: String, enum: ["Frontend", "Full-Stack"] },
   title: { type: String, required: true },
   description: { type: String, required: true },
   detailedDescription: { type: String }, // Modalda gÃ¶rÃ¼nÉ™cÉ™k uzun mÉ™tn

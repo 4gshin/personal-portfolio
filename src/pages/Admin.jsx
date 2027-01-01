@@ -3,13 +3,13 @@ import './Admin.css'
 const desk = '/letters/desk.jpg'
 
 const api = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/,'')
-const blank = {title:'',type:'',description:'',detailedDescription:'',githubLink:'',liveLink:'',stack:[],order:1,featured:false}
+const blank = {category:'Frontend',title:'',type:'',description:'',detailedDescription:'',githubLink:'',liveLink:'',stack:[],order:1,featured:false}
 const pad = n=>String(n).padStart(2,'0')
 const safe = s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
 const sort = items=>[...items].sort((a,b)=>(Number(a.order)||Infinity)-(Number(b.order)||Infinity))
 const date = d=>isNaN(Date.parse(d))?'':new Date(d).toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})
 export async function request(path,method='GET',body){
-  const res=await fetch(api+path,{method,credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+  const res=await fetch(api+path,{method,credentials:'include',cache:'no-store',headers:{'X-Portfolio-Admin':'1',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})
   if(!res.ok)throw Object.assign(new Error(res.status===429?'Too many attempts. Try again later.':'Request failed.'),{status:res.status})
   return res.status===204?null:res.json().catch(()=>null)
 }
@@ -119,6 +119,7 @@ export default function Admin({demo=null}){
     {panel&&<Modal close={close}><div className="tag">{k==='message'?date(x.createdAt):status}</div>
     <h2 id="panelTitle">{k==='edit'?x._id?'Edit project':'New project':k==='view'?x.title:k==='message'?x.name:k==='reset'?'Reset preview?':'Delete '+(x.title||'message')+'?'}<span>.</span></h2>
     {k==='edit'&&<form onSubmit={save}><div className="pair">{[['title','Title'],['type','Project type']].map(([key,label])=><label key={key}>{label}<input required name={key} maxLength={90} defaultValue={x[key]}/></label>)}</div>
+    <label>Archive filter<select name="category" defaultValue={x.category||(x.type==='Full-Stack'?'Full-Stack':'Frontend')}><option>Frontend</option><option>Full-Stack</option></select></label>
     <label>Short description<textarea name="description" required maxLength={500} defaultValue={x.description}/></label>
     <label>Detailed description<textarea name="detailedDescription" maxLength={5000} rows={4} defaultValue={x.detailedDescription}/></label>
     <label>Technologies · comma separated<input name="stack" required maxLength={400} defaultValue={(x.stack||[]).join(', ')}/></label>
@@ -126,7 +127,7 @@ export default function Admin({demo=null}){
     <label>Display order<input type="number" name="order" min="0" max="9999" required defaultValue={x.order}/></label><label className="check"><input type="checkbox" name="featured" defaultChecked={x.featured}/> Featured</label></div>
     <div className="actions">{x._id&&<button type="button" className="danger" onClick={()=>open('delete',x)}>Delete</button>}<button disabled={busy} className="primary">Save project →</button></div></form>}
     {k==='view'&&<><p>{x.description}</p><p>{x.detailedDescription}</p><small>{(x.stack||[]).join(' · ')}</small><div className="actions">{[x.githubLink,x.liveLink].map((s,i)=>safe(s)&&<a key={i} href={safe(s)} target="_blank" rel="noreferrer">{i?'Live site':'GitHub'} ↗</a>)}<button className="primary" onClick={()=>open('edit',x)}>Edit project</button></div></>}
-    {k==='message'&&<><small>{x.email}</small><p>{x.text}</p><div className="actions"><button className="danger" onClick={()=>open('remove',x)}>Delete</button>{/^[\w.+-]+@[\w.-]+$/.test(x.email)&&<a className="primary" href={'mailto:'+x.email}>Reply ↗</a>}</div></>}
+    {k==='message'&&<><small>{x.email} · {x.topic||'Contact'}</small><p>{x.text}</p><div className="actions"><button className="danger" onClick={()=>open('remove',x)}>Delete</button>{/^[\w.+-]+@[\w.-]+$/.test(x.email)&&<a className="primary" href={'mailto:'+x.email}>Reply ↗</a>}</div></>}
     {['delete','remove','reset'].includes(k)&&<><p>{k==='reset'?'Replace local edits with the original sample data.':'This action cannot be undone.'}</p><div className="actions"><button onClick={close}>Cancel</button><button disabled={busy} className="primary" onClick={()=>{if(k==='reset'){try{localStorage.removeItem('agshin-admin-demo-v1')}catch{}setDb(demo);close();go('Overview')}else update(k==='delete'?'projects':'messages',x,true)}}>{k==='reset'?'Reset':'Delete'}</button></div></>}
     {alert}</Modal>}
     <div role="status">{note}</div>
