@@ -155,3 +155,4 @@ fieldset,legend{margin:0;padding:0;border:0;min-width:0}.topics,.foot{display:fl
 .topics button[aria-pressed=true]{border-color:var(--orange);color:var(--orange);background:#ff703910}
 .foot{justify-content:space-between}.letter section{padding-top:20px;overflow-wrap:anywhere}.letter section p{max-width:none;margin:0 0 24px}#body{white-space:pre-wrap;padding:20px 0;border-block:1px solid var(--line)}
 @media(max-width:580px){.pair{grid-template-columns:1fr;gap:0}.pair label+label{margin-top:0}.topics button,.letter .action{font-size:.8rem;padding:10px}.letter small,figcaption{font-size:.74rem}}
+.letter [hidden]{display:none!important}.letter button:disabled{opacity:.5;cursor:wait}.letter [role=alert]{color:#ff956f}
