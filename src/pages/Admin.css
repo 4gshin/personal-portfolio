@@ -108,3 +108,4 @@ body:has(.agadmin dialog[open]){overflow:hidden}
 .agadmin .entry small{display:block;margin-top:20px;font-size:12px}
 @media(max-width:760px){.agadmin .access{grid-template-columns:1fr;grid-template-rows:clamp(118px,24svh,205px) 1fr}.agadmin .byline{display:none}.agadmin .entry{padding:32px 7%;align-items:start}.agadmin .cover{padding:28px 7%}.agadmin .entry h1{margin-bottom:25px}}
 .agadmin select{display:block;padding:12px;margin-top:6px;width:100%;color:inherit;background:#101110;border:1px solid #434440}
+.agadmin .entry fieldset{padding:0;border:0;margin:0;min-width:0}.agadmin .entry fieldset:disabled{opacity:.65}.agadmin .entry [role=alert] button{text-decoration:underline}
