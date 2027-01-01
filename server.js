@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import {decodeSecret,matchStep} from './otp.js'
 import express from 'express'
 import mongoose from 'mongoose'
 import cors from 'cors'
@@ -19,6 +20,10 @@ if(!origins.length||!process.env.ADMIN_USER||!process.env.ADMIN_PASSWORD_HASH||!
 if(!dev&&(!process.env.TURNSTILE_SECRET||origins.some(o=>!o.startsWith('https://'))))
   throw new Error('Production requires Turnstile and HTTPS origins')
 
+const secret=decodeSecret(process.env.ADMIN_TOTP_SECRET||'')
+const usedCodes=mongoose.model('UsedCode',new mongoose.Schema({
+  _id:Number,expiresAt:{type:Date,expires:0}
+}))
 const sessions=mongoose.model('AdminSession',new mongoose.Schema({
   digest:{type:String,unique:true},expiresAt:{type:Date,expires:0}
 }))
@@ -51,6 +56,10 @@ app.post('/api/admin/login',limit(15,8),async(req,res)=>{
   if(!data.success)return res.sendStatus(400)
   const valid=await bcrypt.compare(data.data.password,process.env.ADMIN_PASSWORD_HASH)
   if(!valid||data.data.username!==process.env.ADMIN_USER)return res.sendStatus(401)
+  const step=matchStep(secret,data.data.code)
+  if(step===null)return res.sendStatus(401)
+  try{await usedCodes.create({_id:step,expiresAt:new Date(Date.now()+120000)})}
+  catch(error){if(error.code===11000)return res.sendStatus(401);throw error}
   const value=randomBytes(32).toString('hex')
   await sessions.create({digest:digest(value),expiresAt:new Date(Date.now()+lifetime)})
   res.cookie(cookie,value,{...options,maxAge:lifetime}).json({success:true})

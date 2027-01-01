@@ -20,7 +20,7 @@ export const contact=z.strictObject({
 })
 export const login=z.strictObject({
   username:z.string().min(1).max(100), password:z.string().min(1).max(256),
-  code:z.string().regex(/^\d{6}$/).optional()
+  code:z.string().regex(/^\d{6}$/)
 })
 export async function verifyContact(token,origin){
   const secret=process.env.TURNSTILE_SECRET

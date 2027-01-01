@@ -92,6 +92,7 @@ export default function Admin({demo=null}){
     {session==='checking'?<p>Checking session…</p>:session==='failed'?<><p>Could not load the admin API.</p><button className="primary" onClick={()=>run(load)} disabled={busy}>Retry</button></>:<form onSubmit={login}>
     <label>Username<input name="username" autoCapitalize="none" spellCheck={false} autoComplete={demo?'off':'username'} defaultValue={demo?'agshin.demo':''} readOnly={!!demo} required maxLength={100}/></label>
     <label htmlFor="secret">Password</label><div className="password"><input id="secret" type={visible?'text':'password'} name="password" autoComplete={demo?'off':'current-password'} defaultValue={demo?'preview-only':''} readOnly={!!demo} required maxLength={256}/><button type="button" onClick={()=>reveal(!visible)}>{visible?'Hide':'Show'}</button></div>
+    {!demo&&<label>Authenticator code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="000000"/></label>}
     {alert}<button type="submit" disabled={busy} className="primary">{busy?'Signing in…':'Sign in'} <span>→</span></button>
     {demo&&<small>Local preview · Demo credentials filled in for you.</small>}</form>}
     </div></div></main></div>
