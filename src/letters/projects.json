@@ -1,0 +1,89 @@
+[
+  {
+    "title": "Spendly",
+    "type": "Personal Finance",
+    "category": "Frontend",
+    "description": "Track daily spending, recurring subscriptions and monthly budgets in one dashboard. Everything stays in your browser.",
+    "stack": [
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "Recharts",
+      "localStorage"
+    ],
+    "githubLink": "https://github.com/4gshin/spendly",
+    "preview": "/letters/spendly.png",
+    "order": 1,
+    "featured": true
+  },
+  {
+    "title": "CV AI Matcher",
+    "type": "Résumé Analysis",
+    "category": "Full-Stack",
+    "description": "Upload a PDF résumé to see which skills stand out, where you could improve and which technical roles might fit.",
+    "stack": [
+      "JavaScript",
+      "Tailwind CSS",
+      "Node.js",
+      "Express",
+      "pdf2json",
+      "Gemini"
+    ],
+    "githubLink": "https://github.com/4gshin/cv-ai-matcher",
+    "preview": "",
+    "order": 2,
+    "featured": true
+  },
+  {
+    "title": "RentFlow",
+    "type": "Car Rental",
+    "category": "Full-Stack",
+    "description": "Browse the fleet, reserve a car for your dates and keep track of active rentals in My Garage.",
+    "stack": [
+      "React",
+      "Axios",
+      "Node.js",
+      "Express",
+      "MySQL"
+    ],
+    "githubLink": "https://github.com/4gshin/rentflow",
+    "preview": "",
+    "order": 3,
+    "featured": true
+  },
+  {
+    "title": "FlowerShop",
+    "type": "E-Commerce",
+    "category": "Full-Stack",
+    "description": "Choose a bouquet, apply a discount code and arrange delivery. The admin panel handles products, delivery zones and orders.",
+    "stack": [
+      "React",
+      "Tailwind CSS",
+      "Node.js",
+      "Express",
+      "Prisma",
+      "PostgreSQL"
+    ],
+    "githubLink": "https://github.com/4gshin/flowershop",
+    "preview": "/letters/flowershop.webp",
+    "order": 4,
+    "featured": true
+  },
+  {
+    "title": "Todo App",
+    "type": "Task Manager",
+    "category": "Frontend",
+    "description": "Drag tasks into order, edit them in place and filter out completed work. Your list and theme are saved between visits.",
+    "stack": [
+      "React",
+      "JavaScript",
+      "CSS",
+      "dnd kit",
+      "localStorage"
+    ],
+    "githubLink": "https://github.com/4gshin/react-todo-app",
+    "preview": "/letters/react-todo-app.webp",
+    "order": 5,
+    "featured": true
+  }
+]
