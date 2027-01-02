@@ -2,6 +2,8 @@ import 'dotenv/config'
 import {cover} from './covers.js'
 import {decodeSecret,matchStep} from './otp.js'
 import express from 'express'
+import { fileURLToPath } from 'node:url'
+import {stagingConfig,preparePreview} from './staging.js'
 import mongoose from 'mongoose'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -15,7 +17,8 @@ import Project from './models/Project.js'
 
 const app=express()
 const dev=process.env.NODE_ENV==='development'
-const origins=(process.env.FRONTEND_ORIGINS||(dev?'http://localhost:5173':'')).split(',').map(s=>s.trim()).filter(Boolean)
+const preview=stagingConfig(process.env)
+const origins=preview?[preview.origin]:(process.env.FRONTEND_ORIGINS||(dev?'http://localhost:5173':'')).split(',').map(s=>s.trim()).filter(Boolean)
 if(!origins.length||!process.env.ADMIN_USER||!process.env.ADMIN_PASSWORD_HASH||!process.env.MONGODB_URI)
   throw new Error('Configure allowed origins, admin and database before starting')
 if(!dev&&(!process.env.TURNSTILE_SECRET||origins.some(o=>!o.startsWith('https://'))))
@@ -33,7 +36,18 @@ const cookie=dev?'admin_v2':'__Host-admin_v2'
 const options={httpOnly:true,secure:!dev,sameSite:'strict',path:'/'}
 const lifetime=2*60*60*1000
 app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||0))
-app.use(helmet())
+app.use(helmet(preview?{contentSecurityPolicy:{directives:{
+  scriptSrc:["'self'",'https://challenges.cloudflare.com'],
+  frameSrc:['https://challenges.cloudflare.com'],
+  connectSrc:["'self'",'https://challenges.cloudflare.com'],
+  frameAncestors:["'none'"]
+}}}:{}))
+if(preview){
+  const root=fileURLToPath(new URL('./dist/',import.meta.url))
+  app.use((_req,res,next)=>{res.set('X-Robots-Tag','noindex, nofollow');next()})
+  app.get(['/','/projects','/admin'],(_req,res)=>res.sendFile('index.html',{root}))
+  app.use(express.static(root,{index:false}))
+}
 app.use(cors({origin:origins,credentials:true,allowedHeaders:['Content-Type','X-Portfolio-Admin']}))
 app.use(cookieParser())
 app.use((req,res,next)=>{
@@ -119,5 +133,6 @@ app.use((err,req,res,next)=>{
   if(res.headersSent)return next(err)
   res.sendStatus([400,413,415].includes(err.status)?err.status:500)
 })
-await mongoose.connect(process.env.MONGODB_URI)
+await mongoose.connect(process.env.MONGODB_URI,preview?{dbName:preview.dbName}:{})
+if(preview)await preparePreview(mongoose.connection,Project)
 app.listen(process.env.PORT||5001)
